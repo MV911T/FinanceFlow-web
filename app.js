@@ -382,7 +382,12 @@ function renderFlow() {
 }
 
 function drawNode(layer, n) {
-  const g = el("g", { transform: `translate(${n.x},${n.y})` }, layer);
+  const g = el("g", { transform: `translate(${n.x},${n.y})`, class: "node", tabindex: 0, role: "button",
+    "aria-label": `${n.name} – podrobnosti` }, layer);
+  g.addEventListener("click", () => openNode(n));
+  g.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openNode(n); }
+  });
   const color = COLORS[n.kind];
   const busy = n.inflow > 0 || n.outflow > 0;
   el("rect", {
@@ -507,12 +512,34 @@ function accountDetails(n, regular, byId) {
     : n.balance === null
       ? html("span", "muted", "zůstatek ?")
       : html("span", "amount", money(n.balance));
-  const count = outgoing.length + incoming.length + yearly.length + paused.length
-    + (statement?.unmatched.length || 0);
+  const { body, count } = accountBody(n, regular, byId);
   const chevron = html("span", "chevron");
   if (!count) chevron.style.visibility = "hidden";
   summary.append(dot, text, amount, chevron);
-  details.appendChild(summary);
+  details.append(summary, body);
+  if (!count) {
+    details.classList.add("empty-account");
+    summary.addEventListener("click", (event) => event.preventDefault());
+  }
+  return details;
+}
+
+// The payments of one account, grouped; shared by the list and the pop-up.
+function accountBody(n, regular, byId) {
+  const active = regular.filter((r) => !r.paused);
+  const paused = regular.filter((r) => r.paused && (r.source === n.id || r.target === n.id));
+  const monthly = active.filter((r) => r.frequency !== "yearly");
+  const statement = (state.data.statements || {})[n.id];
+  const outgoing = monthly.filter((r) => r.source === n.id);
+  const incoming = monthly.filter((r) => r.target === n.id);
+  const yearly = active.filter((r) => r.frequency === "yearly" && (r.source === n.id || r.target === n.id));
+  const sum = (list) => list.reduce((total, r) => total + (r.amount ?? 0), 0);
+  const count = outgoing.length + incoming.length + yearly.length + paused.length
+    + (statement?.unmatched.length || 0);
+  const titles = {
+    income: ["", "Měsíční příjmy"],
+    expense: ["Měsíční výdaje", ""],
+  }[n.kind] || ["Příchozí měsíčně", "Odchozí měsíčně"];
 
   const body = html("div", "account-body");
   const block = (title, items) => {
@@ -528,8 +555,8 @@ function accountDetails(n, regular, byId) {
     body.appendChild(html("p", "statement-note",
       `Výpisy ${czDate(statement.from)} – ${czDate(statement.to)}, zůstatek ${money(statement.closing)}.`));
   }
-  block("Příchozí měsíčně", incoming);
-  block("Odchozí měsíčně", outgoing);
+  block(titles[0], incoming);
+  block(titles[1], outgoing);
   block("Roční platby", yearly);
   block("Pozastavené", paused);
   if (statement && statement.unmatched.length) {
@@ -541,12 +568,41 @@ function accountDetails(n, regular, byId) {
     body.append(head, list);
   }
   if (!count) body.appendChild(html("p", "empty", "Zatím žádné platby."));
-  details.appendChild(body);
-  if (!count) {
-    details.classList.add("empty-account");
-    summary.addEventListener("click", (event) => event.preventDefault());
+  return { body, count };
+}
+
+// Pop-up with what a tile in the diagram is made of.
+function openNode(n) {
+  const byId = Object.fromEntries(state.data.nodes.map((x) => [x.id, x]));
+  const regular = state.data.regular || [];
+  const dialog = document.getElementById("node-dialog");
+  const titles = { income: "Z čeho se skládají příjmy", expense: "Z čeho se skládají výdaje" };
+  document.getElementById("node-dialog-title").textContent = titles[n.kind] || n.name;
+
+  const summary = document.getElementById("node-dialog-summary");
+  summary.replaceChildren();
+  const isOuter = n.kind === "income" || n.kind === "expense";
+  if (isOuter) {
+    // Monthly total and how it splits between the accounts.
+    const own = regular.filter((r) => !r.paused && r.frequency !== "yearly" && r.amount !== null
+      && (n.kind === "income" ? r.source === n.id : r.target === n.id));
+    const split = {};
+    for (const r of own) {
+      const other = n.kind === "income" ? r.target : r.source;
+      split[other] = (split[other] || 0) + r.amount;
+    }
+    const total = own.reduce((t, r) => t + r.amount, 0);
+    summary.append(html("p", "dialog-total", `${money(total)} měsíčně`));
+    const parts = Object.entries(split).sort((a, b) => b[1] - a[1]).map(([id, value]) =>
+      `${n.kind === "income" ? "na" : "z"} ${byId[id]?.name ?? "neznámý účet"} ${money(value)}`);
+    if (parts.length) summary.append(html("p", "muted-note", parts.join(" · ")));
+  } else {
+    summary.append(html("p", "muted-note", [KIND_NAMES[n.kind], bankName(n.bank),
+      n.balance === null ? "zůstatek ?" : `zůstatek ${money(n.balance)}`].filter(Boolean).join(" · ")));
   }
-  return details;
+  const { body } = accountBody(n, regular, byId);
+  document.getElementById("node-dialog-body").replaceChildren(body);
+  dialog.showModal();
 }
 
 function paymentItem(m, byId) {
@@ -708,6 +764,13 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
     button.textContent = "Otevřít";
   }
 });
+
+{
+  const dialog = document.getElementById("node-dialog");
+  document.getElementById("node-dialog-close").addEventListener("click", () => dialog.close());
+  // A click on the backdrop (outside the box) closes it too.
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+}
 
 document.getElementById("logout").addEventListener("click", () => {
   localStorage.removeItem(KEY_STORAGE);

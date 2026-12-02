@@ -176,3 +176,23 @@ summary.account-row::-webkit-details-marker { display: none; }
 .open-text { font-size: 14px; line-height: 1.45; display: inline-block; margin-top: 4px; }
 #open-points li { align-items: flex-start; }
 #open-points .dot { margin-top: 6px; }
+
+/* Pop-up with a tile's breakdown */
+#flow .node { cursor: pointer; outline: none; }
+#flow .node:hover rect, #flow .node:focus-visible rect { stroke-opacity: 0.9; }
+.dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  border: 0;
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: 0 12px 40px rgb(20 26 36 / 0.25);
+  color: var(--ink);
+}
+.dialog::backdrop { background: rgb(20 26 36 / 0.35); }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dialog-head h2 { margin: 0; }
+.dialog-close { border: 0; background: none; font-size: 26px; line-height: 1; padding: 2px 8px; color: var(--muted); }
+.dialog-total { font-size: 26px; font-weight: 700; margin: 10px 0 2px; letter-spacing: -0.02em; }
+.dialog .muted-note { margin: 0 0 6px; }
+.dialog .account-body { padding: 0; }
