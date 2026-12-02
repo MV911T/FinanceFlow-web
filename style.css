@@ -67,6 +67,7 @@ h2 { font-size: 20px; margin: 0 0 14px; }
 
 .bank + .bank { margin-top: 18px; }
 .bank h3 { font-size: 15px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+.group-title { display: flex; justify-content: space-between; gap: 12px; }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .list li {

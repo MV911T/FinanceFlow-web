@@ -355,11 +355,21 @@ function renderFlow() {
 
   for (const n of placed) drawNode(nodeLayer, n);
 
-  const total = links.reduce((sum, l) => sum + l.amount, 0);
+  // Detours may run below the last row of cards: make room for them.
+  const lowest = Math.max(height, ...drawn.flat().map((p) => p.y + 16));
+  svg.setAttribute("viewBox", `0 0 ${GRID.width} ${lowest}`);
+
   const monthly = state.data.basis === "regular";
-  const missing = monthly ? state.data.regular.filter((r) => r.amount === null).length : 0;
+  const missing = monthly
+    ? state.data.regular.filter((r) => r.amount === null && r.frequency !== "yearly").length
+    : 0;
+  // Money entering and leaving the system; transfers between own accounts
+  // are not counted.
+  const income = nodes.filter((n) => n.kind === "income").reduce((sum, n) => sum + n.outflow, 0);
+  const spent = nodes.filter((n) => n.kind === "expense").reduce((sum, n) => sum + n.inflow, 0);
+  const summary = `Příjmy ${money(income)}, výdaje ${money(spent)}, rozdíl ${money(income - spent)}`;
   document.getElementById("hint").textContent = links.length
-    ? `${monthly ? "Měsíčně přesunuto" : "Celkem přesunuto"} ${money(total)}.` +
+    ? `${summary}${monthly ? " měsíčně" : ""}.` +
       (missing ? ` U ${missing} ${missing === 1 ? "platby" : "plateb"} chybí částka.` : "")
     : "Zatím tu nejsou žádné pohyby. Doplníme je z výpisů a tvé evidence.";
   startAnimation();
@@ -459,44 +469,80 @@ function renderBanks() {
   }
 }
 
+function paymentItem(m, byId) {
+  const from = byId[m.source], to = byId[m.target];
+  const route = `${from?.name ?? m.source} → ${to?.name ?? m.target}`;
+  const li = html("li");
+  const dot = html("span", "dot");
+  dot.style.background = COLORS[to?.kind === "expense" ? from?.kind : to?.kind] || "#999";
+  const text = html("span", "grow");
+  const details = [
+    m.payee ? route : null,
+    m.day ? czDate(m.day) : null,
+    m.due ? `splatnost ${m.due}` : null,
+    m.payee_account ? `účet ${m.payee_account}` : null,
+    m.variable_symbol ? `VS ${m.variable_symbol}` : null,
+    m.note,
+  ];
+  text.append(
+    html("span", "", m.payee || route),
+    html("br"),
+    html("span", "muted", details.filter(Boolean).join(" · ")),
+  );
+  const amount = m.amount === null
+    ? html("span", "muted", "částka chybí")
+    : html("span", "amount", money(m.amount));
+  li.append(dot, text, amount);
+  return li;
+}
+
+// Payments grouped by the account they leave from, in diagram order.
+function groupedPayments(items, byId, nodes) {
+  const container = document.createDocumentFragment();
+  for (const node of nodes) {
+    const group = items.filter((m) => m.source === node.id);
+    if (!group.length) continue;
+    const section = html("div", "bank");
+    const known = group.filter((m) => m.amount !== null).reduce((sum, m) => sum + m.amount, 0);
+    const title = html("h3", "group-title");
+    title.append(
+      html("span", "", node.bank ? `${node.name} · ${bankName(node.bank)}` : node.name),
+      html("span", "", money(known)),
+    );
+    section.appendChild(title);
+    const list = html("ul", "list");
+    for (const m of group) list.appendChild(paymentItem(m, byId));
+    section.appendChild(list);
+    container.appendChild(section);
+  }
+  return container;
+}
+
 function renderMovements() {
   const { nodes, basis } = state.data;
-  const monthly = basis !== "movements";
-  const items = monthly ? state.data.regular : state.data.movements;
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  document.querySelector("#movements-panel h2").textContent =
-    monthly ? "Pravidelné měsíční platby" : "Pohyby";
-  const list = document.getElementById("movements");
-  list.replaceChildren();
-  if (!items.length) {
-    list.appendChild(html("li", "empty", "Zatím žádné platby."));
+  const container = document.getElementById("movements");
+  container.replaceChildren();
+  const regular = state.data.regular || [];
+  const yearly = regular.filter((r) => r.frequency === "yearly");
+  const yearlyPanel = document.getElementById("yearly-panel");
+  yearlyPanel.hidden = !yearly.length;
+  document.getElementById("yearly").replaceChildren(groupedPayments(yearly, byId, nodes));
+
+  if (basis === "movements") {
+    document.querySelector("#movements-panel h2").textContent = "Pohyby";
+    const list = html("ul", "list");
+    for (const m of state.data.movements) list.appendChild(paymentItem(m, byId));
+    container.appendChild(list);
     return;
   }
-  for (const m of items) {
-    const from = byId[m.source], to = byId[m.target];
-    const route = `${from?.name ?? m.source} → ${to?.name ?? m.target}`;
-    const li = html("li");
-    const dot = html("span", "dot");
-    dot.style.background = COLORS[from?.kind] || "#999";
-    const text = html("span", "grow");
-    const details = [
-      m.payee ? route : null,
-      m.day ? czDate(m.day) : "měsíčně",
-      m.payee_account ? `účet ${m.payee_account}` : null,
-      m.variable_symbol ? `VS ${m.variable_symbol}` : null,
-      m.note,
-    ];
-    text.append(
-      html("span", "", m.payee || route),
-      html("br"),
-      html("span", "muted", details.filter(Boolean).join(" · ")),
-    );
-    const amount = m.amount === null
-      ? html("span", "muted", "částka chybí")
-      : html("span", "amount", money(m.amount));
-    li.append(dot, text, amount);
-    list.appendChild(li);
+  document.querySelector("#movements-panel h2").textContent = "Pravidelné měsíční platby";
+  const monthly = regular.filter((r) => r.frequency !== "yearly");
+  if (!monthly.length) {
+    container.appendChild(html("p", "empty", "Zatím žádné platby."));
+    return;
   }
+  container.appendChild(groupedPayments(monthly, byId, nodes));
 }
 
 function showDashboard(data) {
