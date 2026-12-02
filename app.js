@@ -658,11 +658,13 @@ function transactionItem(t) {
   const text = html("span", "grow");
   const extra = t.details.filter((d) => d !== t.title).join(" · ");
   text.append(
-    html("span", "", t.title),
+    html("span", "", t.label || t.title),
     html("br"),
-    html("span", "muted", [czDate(t.day), t.kind, t.counterparty ? `účet ${t.counterparty}` : null, extra]
+    html("span", "muted", [czDate(t.day), t.label ? t.title : null, t.kind,
+      t.counterparty ? `účet ${t.counterparty}` : null, extra, t.label_note]
       .filter(Boolean).join(" · ")),
   );
+  if (t.label) text.append(html("br"), html("span", "badge-check neutral", "✓ vysvětleno (mimo pravidelné)"));
   li.append(dot, text, html("span", "amount", money(t.amount)));
   return li;
 }
