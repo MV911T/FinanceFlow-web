@@ -662,7 +662,8 @@ function paymentTable(items, n, byId) {
       m.variable_symbol ? html("div", "cell-sub", `VS ${m.variable_symbol}`) : null);
     const badge = m.paused ? html("span", "badge-check neutral", "⏸ pozastaveno") : checkBadge(m);
     const check = cell("", badge || html("span", "cell-sub", "—"));
-    const amount = cell("num", m.amount === null ? html("span", "cell-sub", "chybí") : money(m.amount));
+    const amount = cell("num", m.amount === null ? html("span", "cell-sub", "chybí")
+      : `${m.approximate ? "≈ " : ""}${money(m.amount)}`);
     tr.append(name, account, check, amount);
     return tr;
   });
