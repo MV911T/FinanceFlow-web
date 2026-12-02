@@ -212,7 +212,7 @@ summary.account-row::-webkit-details-marker { display: none; }
 .pay-table .neg { color: var(--ink); }
 .pay-table .pos { color: #148a5c; }
 .pay-table .nowrap { white-space: nowrap; }
-.pay-table .mono { font-variant-numeric: tabular-nums; }
+.pay-table .mono { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
 .cell-main { font-size: 14px; color: var(--ink); }
 .cell-sub { color: var(--muted); font-size: 12px; }
 .cell-note { color: var(--muted); font-size: 12px; font-style: italic; margin-top: 2px; }
@@ -220,3 +220,10 @@ summary.account-row::-webkit-details-marker { display: none; }
 .pay-table td { overflow-wrap: anywhere; }
 .account-body { padding: 0 0 12px 0; }
 .account-body h4 { margin-top: 14px; }
+.pay-table tr.group-row td {
+  background: #f3f5f8; font-weight: 600; font-size: 12px; color: var(--muted);
+  padding: 6px 8px; border-bottom: 1px solid var(--line);
+}
+.pay-table tr.group-row td.num { color: var(--ink); }
+.dialog .pay-table { min-width: 0; }
+.dialog .pay-table td { padding: 6px 8px; }

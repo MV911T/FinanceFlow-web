@@ -591,9 +591,52 @@ function openNode(n) {
     summary.append(html("p", "muted-note", [KIND_NAMES[n.kind], bankName(n.bank),
       n.balance === null ? "zůstatek ?" : `zůstatek ${money(n.balance)}`].filter(Boolean).join(" · ")));
   }
-  const { body } = accountBody(n, regular, byId);
+  const body = isOuter ? outerTable(n, regular, byId) : accountBody(n, regular, byId).body;
   document.getElementById("node-dialog-body").replaceChildren(body);
   dialog.showModal();
+}
+
+// Income or expenses as one compact table, grouped by account, largest first.
+function outerTable(n, regular, byId) {
+  const mine = regular.filter((r) => !r.paused && (n.kind === "income" ? r.source === n.id : r.target === n.id));
+  const otherOf = (r) => (n.kind === "income" ? r.target : r.source);
+  const shortCheck = (m) => {
+    const c = m.check;
+    if (!c) return html("span", "cell-sub", "—");
+    const texts = { ok: "✓", differs: "≠", partial: `△ ${c.months_found}/${c.months_total}`, missing: "✕" };
+    const neutral = m.frequency === "yearly" && c.status === "missing";
+    return html("span", `badge-check ${c.status}${neutral ? " neutral" : ""}`,
+      neutral ? "zatím ne" : texts[c.status]);
+  };
+  const amountText = (m) => (m.amount === null ? "chybí" : `${m.approximate ? "≈ " : ""}${money(m.amount)}`);
+  const wrap = html("div");
+  const section = (title, items, suffix) => {
+    if (!items.length) return;
+    const groups = {};
+    for (const r of items) (groups[otherOf(r) ?? "?"] ||= []).push(r);
+    const total = (list) => list.reduce((t, r) => t + (r.amount ?? 0), 0);
+    const rows = [];
+    for (const [id, list] of Object.entries(groups).sort((a, b) => total(b[1]) - total(a[1]))) {
+      const head = html("tr", "group-row");
+      head.append(html("td", "", `${n.kind === "income" ? "Na účet" : "Z účtu"}: ${byId[id]?.name ?? "neznámý"}`),
+        html("td"), html("td", "num", money(total(list))));
+      rows.push(head);
+      for (const m of [...list].sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))) {
+        const tr = html("tr");
+        const name = cell("", html("span", "cell-main", m.payee || "?"),
+          m.due ? html("span", "cell-sub", ` · ${m.due}`) : null);
+        tr.append(name, cell("", shortCheck(m)), cell("num", amountText(m)));
+        rows.push(tr);
+      }
+    }
+    const head = html("h4", "group-title");
+    head.append(html("span", "", title), html("span", "", `${money(total(items))}${suffix}`));
+    wrap.append(head, table([["Platba"], ["Výpisy"], ["Částka", "num"]], rows, ["64%", "14%", "22%"]));
+  };
+  section(n.kind === "income" ? "Měsíční příjmy" : "Měsíční výdaje",
+    mine.filter((r) => r.frequency !== "yearly"), " / měs.");
+  section("Roční platby", mine.filter((r) => r.frequency === "yearly"), " / rok");
+  return wrap;
 }
 
 function paymentItem(m, byId) {
