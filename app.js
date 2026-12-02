@@ -771,6 +771,137 @@ function checkBadge(m) {
   return html("span", `badge-check ${c.status}${m.frequency === "yearly" && c.status === "missing" ? " neutral" : ""}`, texts[c.status]);
 }
 
+// The overall monthly balance of regular income and expenses, at the top.
+function renderSummary() {
+  const box = document.getElementById("summary");
+  const nodes = state.data.nodes;
+  const income = nodes.filter((n) => n.kind === "income").reduce((t, n) => t + n.outflow, 0);
+  const expenses = nodes.filter((n) => n.kind === "expense").reduce((t, n) => t + n.inflow, 0);
+  box.hidden = state.data.basis !== "regular" || !(income || expenses);
+  if (box.hidden) return;
+  const yearlyOut = (state.data.regular || [])
+    .filter((r) => !r.paused && r.frequency === "yearly" && r.amount !== null
+      && nodes.find((n) => n.id === r.target)?.kind === "expense")
+    .reduce((t, r) => t + r.amount, 0);
+  const balance = income - expenses;
+  const withYearly = balance - yearlyOut / 12;
+  const signed = (v) => `${v >= 0 ? "+" : "−"}${money(Math.round(Math.abs(v)))}`;
+  const main = html("div", "summary-main");
+  main.append(
+    html("span", "summary-label", "Měsíční bilance pravidelných plateb"),
+    html("span", `summary-value ${balance >= 0 ? "pos" : "neg"}`, signed(balance)),
+  );
+  const parts = html("div", "summary-parts");
+  const part = (label, value, cls) => {
+    const el = html("div", "summary-part");
+    el.append(html("span", "summary-label", label), html("span", `summary-num ${cls}`, value));
+    parts.appendChild(el);
+  };
+  part("Příjmy / měs.", `+${money(Math.round(income))}`, "pos");
+  part("Výdaje / měs.", `−${money(Math.round(expenses))}`, "neg");
+  part("Vč. ročních plateb", signed(withYearly), withYearly >= 0 ? "pos" : "neg");
+  const note = html("p", "summary-note",
+    `Roční platby ${money(yearlyOut)} / rok počítané jako ${money(Math.round(yearlyOut / 12))} měsíčně.`);
+  box.replaceChildren(main, parts, note);
+}
+
+// Costs and income of each property. A payment may be split between
+// properties (property_shares); yearly payments count as 1/12 a month.
+function propertyItems(id) {
+  const items = [];
+  for (const r of state.data.regular || []) {
+    const share = (r.property_shares || {})[id];
+    if (!share || r.paused) continue;
+    const amount = r.amount === null ? null : r.amount * share;
+    items.push({ ...r, share, allocated: amount });
+  }
+  return items;
+}
+
+function propertyTotals(id) {
+  const items = propertyItems(id);
+  const cost = items.filter((r) => r.source !== "income");
+  const income = items.filter((r) => r.source === "income");
+  const monthly = (list) => list.filter((r) => r.frequency !== "yearly").reduce((t, r) => t + (r.allocated ?? 0), 0);
+  const yearly = (list) => list.filter((r) => r.frequency === "yearly").reduce((t, r) => t + (r.allocated ?? 0), 0);
+  const costMonth = monthly(cost) + yearly(cost) / 12;
+  const incomeMonth = monthly(income) + yearly(income) / 12;
+  return { items, cost, income, costMonth, incomeMonth, costYearly: yearly(cost), balance: incomeMonth - costMonth };
+}
+
+function renderProperties() {
+  const properties = state.data.properties || [];
+  document.getElementById("properties-panel").hidden = !properties.length;
+  const grid = document.getElementById("properties");
+  grid.replaceChildren();
+  for (const p of properties) {
+    const t = propertyTotals(p.id);
+    const tile = html("button", "property-tile");
+    tile.type = "button";
+    tile.append(
+      html("span", "property-name", p.name),
+      html("span", "property-cost", `−${money(Math.round(t.costMonth))}`),
+      html("span", "property-unit", "náklady / měs."),
+    );
+    const lines = [];
+    if (t.costYearly) lines.push(`vč. ročních ${money(Math.round(t.costYearly))} / rok`);
+    if (t.incomeMonth) lines.push(`příjem +${money(Math.round(t.incomeMonth))} / měs.`);
+    if (t.incomeMonth) lines.push(`bilance ${t.balance >= 0 ? "+" : "−"}${money(Math.round(Math.abs(t.balance)))} / měs.`);
+    for (const line of lines) tile.append(html("span", "property-sub", line));
+    tile.addEventListener("click", () => openProperty(p));
+    grid.appendChild(tile);
+  }
+}
+
+function openProperty(p) {
+  const byId = Object.fromEntries(state.data.nodes.map((x) => [x.id, x]));
+  const t = propertyTotals(p.id);
+  document.getElementById("node-dialog-title").textContent = p.name;
+  const summary = document.getElementById("node-dialog-summary");
+  const strip = html("div", "balance-strip");
+  const tile = (label, value, cls) => {
+    const el = html("div", `balance-tile ${cls}`);
+    el.append(html("span", "balance-label", label), html("span", "balance-value", value));
+    strip.appendChild(el);
+  };
+  tile("Náklady měsíčně", `−${money(Math.round(t.costMonth))}`, "out");
+  tile("Příjmy měsíčně", `+${money(Math.round(t.incomeMonth))}`, "in");
+  tile("Bilance měsíčně", `${t.balance >= 0 ? "+" : "−"}${money(Math.round(Math.abs(t.balance)))}`, t.balance >= 0 ? "in" : "out");
+  summary.replaceChildren(strip, html("p", "statement-note", "Roční platby jsou v měsíčních součtech jako 1/12."));
+
+  const body = html("div");
+  const section = (title, items, suffix) => {
+    if (!items.length) return;
+    const rows = [...items].sort((a, b) => (b.allocated ?? 0) - (a.allocated ?? 0)).map((m) => {
+      const tr = html("tr");
+      const from = m.source === "income" ? byId[m.target]?.name : byId[m.source]?.name;
+      const shareText = m.share < 1 ? `podíl ${Math.round(m.share * 100)} % z ${money(m.amount)}` : null;
+      tr.append(
+        cell("", html("div", "cell-main", m.payee || "?"),
+          html("div", "cell-sub", [m.source === "income" ? `na ${from}` : `z ${from}`, m.due ? `splatnost ${m.due}` : null, shareText]
+            .filter(Boolean).join(" · "))),
+        cell("", m.check ? checkBadge(m) : html("span", "cell-sub", "—")),
+        cell("num", m.allocated === null ? "chybí" : `${m.approximate ? "≈ " : ""}${money(Math.round(m.allocated * 100) / 100)}`),
+      );
+      return tr;
+    });
+    const total = items.reduce((s, r) => s + (r.allocated ?? 0), 0);
+    const w = table([["Platba"], ["Výpisy"], ["Částka", "num"]], rows, ["58%", "20%", "22%"]);
+    const foot = html("tr", "total-row");
+    foot.append(html("td", "", "Celkem"), html("td"), html("td", "num", `${money(Math.round(total * 100) / 100)}${suffix}`));
+    w.querySelector("table").appendChild(html("tfoot")).appendChild(foot);
+    const head = html("h4", "group-title");
+    head.append(html("span", "", title));
+    body.append(head, w);
+  };
+  section("Náklady měsíčně", t.cost.filter((r) => r.frequency !== "yearly"), "");
+  section("Roční náklady", t.cost.filter((r) => r.frequency === "yearly"), " / rok");
+  section("Příjmy měsíčně", t.income.filter((r) => r.frequency !== "yearly"), "");
+  if (!t.items.length) body.append(html("p", "empty", "Zatím žádné platby."));
+  document.getElementById("node-dialog-body").replaceChildren(body);
+  document.getElementById("node-dialog").showModal();
+}
+
 function renderOpenPoints() {
   const points = state.data.open_points || [];
   document.getElementById("open-panel").hidden = !points.length;
@@ -816,9 +947,11 @@ function showDashboard(data) {
     ? `${czDate(data.period.from)} – ${czDate(data.period.to)}`
     : data.basis === "regular" ? "Pravidelné měsíční platby" : "Struktura účtů";
   document.getElementById("generated").textContent = `Data připravena ${czDate(data.generated)}`;
+  renderSummary();
   renderFlow();
   renderOpenPoints();
   renderBanks();
+  renderProperties();
   renderMovements();
 }
 
