@@ -356,8 +356,9 @@ function renderFlow() {
   for (const n of placed) drawNode(nodeLayer, n);
 
   const total = links.reduce((sum, l) => sum + l.amount, 0);
+  const monthly = state.data.basis === "regular";
   document.getElementById("hint").textContent = links.length
-    ? `Celkem přesunuto ${money(total)}.`
+    ? `${monthly ? "Měsíčně přesunuto" : "Celkem přesunuto"} ${money(total)}.`
     : "Zatím tu nejsou žádné pohyby. Doplníme je z výpisů a tvé evidence.";
   startAnimation();
 }
@@ -378,10 +379,11 @@ function drawNode(layer, n) {
   const shown = isOuter ? (n.kind === "income" ? n.outflow : n.inflow) : n.balance;
   const hasValue = shown !== null && (!isOuter || shown > 0);
   const { value, unit } = hasValue ? compact(shown) : { value: "—", unit: "" };
+  const perMonth = isOuter && hasValue && state.data.basis === "regular";
   const valueText = el("text", { y: 10, class: "node-value" }, g);
   valueText.textContent = value;
   if (value.length > 7) valueText.setAttribute("font-size", 22);
-  el("text", { y: 30, class: "node-unit" }, g).textContent = unit;
+  el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.` : unit;
   if (n.bank) el("text", { y: 49, class: "node-sub" }, g).textContent = bankName(n.bank);
 
   const labelY = n.labelBelow ? CARD.h / 2 + 28 : -CARD.h / 2 - 16;
@@ -456,15 +458,19 @@ function renderBanks() {
 }
 
 function renderMovements() {
-  const { nodes, movements } = state.data;
+  const { nodes, basis } = state.data;
+  const monthly = basis !== "movements";
+  const items = monthly ? state.data.regular : state.data.movements;
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  document.querySelector("#movements-panel h2").textContent =
+    monthly ? "Pravidelné měsíční platby" : "Pohyby";
   const list = document.getElementById("movements");
   list.replaceChildren();
-  if (!movements.length) {
-    list.appendChild(html("li", "empty", "Zatím žádné pohyby."));
+  if (!items.length) {
+    list.appendChild(html("li", "empty", "Zatím žádné platby."));
     return;
   }
-  for (const m of movements) {
+  for (const m of items) {
     const from = byId[m.source], to = byId[m.target];
     const li = html("li");
     const dot = html("span", "dot");
@@ -473,7 +479,7 @@ function renderMovements() {
     text.append(
       html("span", "", `${from?.name ?? m.source} → ${to?.name ?? m.target}`),
       html("br"),
-      html("span", "muted", [czDate(m.day), m.note].filter(Boolean).join(" · ")),
+      html("span", "muted", [m.day ? czDate(m.day) : "měsíčně", m.note].filter(Boolean).join(" · ")),
     );
     li.append(dot, text, html("span", "amount", money(m.amount)));
     list.appendChild(li);
@@ -485,9 +491,9 @@ function showDashboard(data) {
   document.getElementById("login").hidden = true;
   document.getElementById("app").hidden = false;
   const period = document.getElementById("period");
-  period.textContent = data.period
+  period.textContent = data.basis === "movements"
     ? `${czDate(data.period.from)} – ${czDate(data.period.to)}`
-    : "Struktura účtů";
+    : data.basis === "regular" ? "Pravidelné měsíční platby" : "Struktura účtů";
   document.getElementById("generated").textContent = `Data připravena ${czDate(data.generated)}`;
   renderFlow();
   renderBanks();
