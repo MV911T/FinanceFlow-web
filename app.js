@@ -658,7 +658,10 @@ function paymentTable(items, n, byId) {
     const sub = [direction, m.due ? `splatnost ${m.due}` : null].filter(Boolean).join(" · ");
     const name = cell("", html("div", "cell-main", m.payee || otherName), html("div", "cell-sub", sub),
       m.note ? html("div", "cell-note", m.note) : null);
-    const account = cell("", m.payee_account ? html("div", "mono", m.payee_account) : html("div", "cell-sub", "—"),
+    const card = m.payee_account?.startsWith("card:");
+    const account = cell("", m.payee_account
+      ? html("div", card ? "" : "mono", card ? `kartou · ${m.payee_account.slice(5)}` : m.payee_account)
+      : html("div", "cell-sub", "—"),
       m.variable_symbol ? html("div", "cell-sub", `VS ${m.variable_symbol}`) : null);
     const badge = m.paused ? html("span", "badge-check neutral", "⏸ pozastaveno") : checkBadge(m);
     const check = cell("", badge || html("span", "cell-sub", "—"));
