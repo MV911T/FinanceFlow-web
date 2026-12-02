@@ -1,0 +1,130 @@
+:root {
+  --bg: #eef2f6;
+  --card: #ffffff;
+  --ink: #141a24;
+  --muted: #6b7584;
+  --line: #d6dbe2;
+  --bad: #e04848;
+  --radius: 22px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #e4ebf3 0%, var(--bg) 40%, #f4f6f9 100%);
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+h2 { font-size: 20px; margin: 0 0 14px; }
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #fff;
+  color: #18a874;
+  font-size: 14px;
+}
+
+.flow-card { margin: 8px 0 12px; }
+#flow { width: 100%; height: auto; display: block; overflow: visible; }
+.hint { text-align: center; color: var(--muted); font-size: 14px; margin: 0; min-height: 1em; }
+
+/* Flow diagram */
+.node-label { font-size: 15px; fill: var(--muted); text-anchor: middle; }
+.node-value { font-size: 28px; font-weight: 700; text-anchor: middle; fill: var(--ink); letter-spacing: -0.02em; }
+.node-unit { font-size: 13px; fill: var(--muted); text-anchor: middle; }
+.node-sub { font-size: 12px; text-anchor: middle; fill: var(--muted); }
+.node-icon { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.idle-line { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.active-line { fill: none; stroke-linecap: round; opacity: 0.9; }
+
+.panel {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-top: 16px;
+  box-shadow: 0 2px 10px rgb(20 26 36 / 0.05);
+}
+
+.bank + .bank { margin-top: 18px; }
+.bank h3 { font-size: 15px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eef0f3;
+  font-size: 15px;
+}
+.list li:last-child { border-bottom: 0; }
+.list .grow { flex: 1; min-width: 0; }
+.list .muted { color: var(--muted); font-size: 13px; }
+.list .amount { font-weight: 600; white-space: nowrap; }
+.list .excluded { color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.empty { color: var(--muted); font-size: 14px; }
+
+.foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; }
+
+input, button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+button { cursor: pointer; }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+button.link {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 4px 6px;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.error { color: var(--bad); margin: 0; font-size: 14px; }
+
+/* Password screen */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(380px, 100%);
+  background: var(--card);
+  padding: 28px;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 10px rgb(20 26 36 / 0.08);
+}
+.login-card p { margin: 0; color: var(--muted); line-height: 1.4; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.check input { width: 18px; height: 18px; }

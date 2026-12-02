@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FinanceFlow</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login" id="login">
+    <form id="login-form" class="login-card">
+      <h1>FinanceFlow</h1>
+      <p>Data jsou zašifrovaná. Zadej heslo, rozšifrují se jen v tomto prohlížeči.</p>
+      <input name="password" type="password" autocomplete="current-password" placeholder="Heslo" required>
+      <label class="check"><input name="remember" type="checkbox"> Pamatovat si na tomto zařízení</label>
+      <button type="submit" class="primary">Otevřít</button>
+      <p class="error" id="login-error" role="alert"></p>
+    </form>
+  </div>
+
+  <main id="app" hidden>
+    <header class="top">
+      <div>
+        <h1>FinanceFlow</h1>
+        <span class="badge" id="period"></span>
+      </div>
+      <button type="button" class="link" id="logout">Zamknout</button>
+    </header>
+
+    <section class="flow-card">
+      <svg id="flow" role="img" aria-label="Toky peněz mezi účty"></svg>
+      <p class="hint" id="hint"></p>
+    </section>
+
+    <section class="panel" id="accounts-panel">
+      <h2>Banky a účty</h2>
+      <div id="banks"></div>
+    </section>
+
+    <section class="panel" id="movements-panel">
+      <h2>Pohyby</h2>
+      <ul id="movements" class="list"></ul>
+    </section>
+
+    <footer class="foot" id="generated"></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
