@@ -478,6 +478,7 @@ function renderBanks() {
 // One account: a summary row that opens the list of its payments.
 function accountDetails(n, regular, byId) {
   const monthly = regular.filter((r) => r.frequency !== "yearly");
+  const statement = (state.data.statements || {})[n.id];
   const outgoing = monthly.filter((r) => r.source === n.id);
   const incoming = monthly.filter((r) => r.target === n.id);
   const yearly = regular.filter((r) => r.frequency === "yearly" && (r.source === n.id || r.target === n.id));
@@ -494,7 +495,8 @@ function accountDetails(n, regular, byId) {
   text.append(
     html("span", "", n.name),
     html("br"),
-    html("span", "muted", [KIND_NAMES[n.kind], flows.length ? `${flows.join(" / ")} měsíčně` : null]
+    html("span", "muted", [KIND_NAMES[n.kind], flows.length ? `${flows.join(" / ")} měsíčně` : null,
+      statement ? `výpisy do ${czDate(statement.to)}` : null]
       .filter(Boolean).join(" · ")),
   );
   const isOuter = n.kind === "income" || n.kind === "expense";
@@ -503,7 +505,7 @@ function accountDetails(n, regular, byId) {
     : n.balance === null
       ? html("span", "muted", "zůstatek ?")
       : html("span", "amount", money(n.balance));
-  const count = outgoing.length + incoming.length + yearly.length;
+  const count = outgoing.length + incoming.length + yearly.length + (statement?.unmatched.length || 0);
   const chevron = html("span", "chevron");
   if (!count) chevron.style.visibility = "hidden";
   summary.append(dot, text, amount, chevron);
@@ -518,9 +520,21 @@ function accountDetails(n, regular, byId) {
     for (const m of items) list.appendChild(paymentItem(m, byId));
     body.append(head, list);
   };
+  if (statement) {
+    body.appendChild(html("p", "statement-note",
+      `Výpisy ${czDate(statement.from)} – ${czDate(statement.to)}, zůstatek ${money(statement.closing)}.`));
+  }
   block("Příchozí měsíčně", incoming);
   block("Odchozí měsíčně", outgoing);
   block("Roční platby", yearly);
+  if (statement && statement.unmatched.length) {
+    const head = html("h4", "group-title");
+    head.append(html("span", "", "Ve výpisech navíc (mimo evidenci)"),
+      html("span", "", money(statement.unmatched.reduce((sum, t) => sum + t.amount, 0))));
+    const list = html("ul", "list");
+    for (const t of statement.unmatched) list.appendChild(transactionItem(t));
+    body.append(head, list);
+  }
   if (!count) body.appendChild(html("p", "empty", "Zatím žádné platby."));
   details.appendChild(body);
   if (!count) {
@@ -553,7 +567,41 @@ function paymentItem(m, byId) {
   const amount = m.amount === null
     ? html("span", "muted", "částka chybí")
     : html("span", "amount", money(m.amount));
+  const badge = checkBadge(m);
+  if (badge) text.append(html("br"), badge);
   li.append(dot, text, amount);
+  return li;
+}
+
+// How a regular payment compares with the account's statements.
+function checkBadge(m) {
+  const c = m.check;
+  if (!c) return null;
+  const amounts = c.amounts.map((a) => money(a)).join(", ");
+  const texts = {
+    ok: m.frequency === "yearly"
+      ? `✓ ve výpisu ${c.last_seen ? czDate(c.last_seen) : ""}`
+      : `✓ ověřeno výpisy (${c.months_found}/${c.months_total} měs.)`,
+    differs: `≠ ve výpisech ${amounts}`,
+    partial: `△ jen ${c.months_found} z ${c.months_total} měsíců`,
+    missing: m.frequency === "yearly" ? "ve výpisech zatím není" : "✕ ve výpisech není",
+  };
+  return html("span", `badge-check ${c.status}${m.frequency === "yearly" && c.status === "missing" ? " neutral" : ""}`, texts[c.status]);
+}
+
+function transactionItem(t) {
+  const li = html("li");
+  const dot = html("span", "dot");
+  dot.style.background = t.amount < 0 ? COLORS.expense : COLORS.income;
+  const text = html("span", "grow");
+  const extra = t.details.filter((d) => d !== t.title).join(" · ");
+  text.append(
+    html("span", "", t.title),
+    html("br"),
+    html("span", "muted", [czDate(t.day), t.kind, t.counterparty ? `účet ${t.counterparty}` : null, extra]
+      .filter(Boolean).join(" · ")),
+  );
+  li.append(dot, text, html("span", "amount", money(t.amount)));
   return li;
 }
 

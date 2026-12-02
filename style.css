@@ -164,3 +164,11 @@ summary.account-row::-webkit-details-marker { display: none; }
 .account-body h4 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 10px 0 0; }
 .account-body .list li { font-size: 14px; padding: 8px 0; }
 .excluded { color: var(--muted); }
+
+/* Verification against statements */
+.badge-check { display: inline-block; font-size: 12px; margin-top: 2px; }
+.badge-check.ok { color: #148a5c; }
+.badge-check.differs, .badge-check.missing { color: var(--bad); }
+.badge-check.partial { color: #b7791f; }
+.badge-check.neutral { color: var(--muted); }
+.statement-note { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
