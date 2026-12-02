@@ -173,3 +173,6 @@ summary.account-row::-webkit-details-marker { display: none; }
 .badge-check.neutral { color: var(--muted); }
 .statement-note { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 .list li.paused { opacity: 0.6; }
+.open-text { font-size: 14px; line-height: 1.45; display: inline-block; margin-top: 4px; }
+#open-points li { align-items: flex-start; }
+#open-points .dot { margin-top: 6px; }

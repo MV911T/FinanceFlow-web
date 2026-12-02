@@ -611,6 +611,30 @@ function transactionItem(t) {
   return li;
 }
 
+function renderOpenPoints() {
+  const points = state.data.open_points || [];
+  document.getElementById("open-panel").hidden = !points.length;
+  const byId = Object.fromEntries(state.data.nodes.map((n) => [n.id, n]));
+  const list = document.getElementById("open-points");
+  list.replaceChildren();
+  for (const p of points) {
+    const li = html("li");
+    const dot = html("span", "dot");
+    dot.style.background = "#e0a100";
+    const text = html("span", "grow");
+    const account = byId[p.account];
+    text.append(
+      html("span", "", p.title),
+      html("br"),
+      html("span", "muted", [account?.name, p.since ? `od ${czDate(p.since)}` : null].filter(Boolean).join(" · ")),
+      html("br"),
+      html("span", "open-text", p.text),
+    );
+    li.append(dot, text);
+    list.appendChild(li);
+  }
+}
+
 // Real movements from statements, once there are any.
 function renderMovements() {
   const { nodes, basis } = state.data;
@@ -633,6 +657,7 @@ function showDashboard(data) {
     : data.basis === "regular" ? "Pravidelné měsíční platby" : "Struktura účtů";
   document.getElementById("generated").textContent = `Data připravena ${czDate(data.generated)}`;
   renderFlow();
+  renderOpenPoints();
   renderBanks();
   renderMovements();
 }
