@@ -297,6 +297,12 @@ function bankName(id) {
   return state.data.banks.find((b) => b.id === id)?.name ?? "";
 }
 
+// Logos are data: URLs from the decrypted payload; accept nothing else.
+function bankIcon(id) {
+  const icon = state.data.banks.find((b) => b.id === id)?.icon;
+  return typeof icon === "string" && icon.startsWith("data:image/") ? icon : null;
+}
+
 function renderFlow() {
   const svg = document.getElementById("flow");
   svg.replaceChildren();
@@ -384,7 +390,13 @@ function drawNode(layer, n) {
     fill: "#fff", stroke: color, "stroke-opacity": busy ? 0.5 : 0.2,
     "stroke-width": busy ? 3 : 2, filter: "url(#shadow)",
   }, g);
-  el("path", { d: ICONS[n.kind], class: "node-icon", transform: "translate(-12,-49)" }, g);
+  const logo = bankIcon(n.bank);
+  if (logo) {
+    // Wide logos (word marks) get more room than square ones.
+    el("image", { href: logo, x: -40, y: -53, width: 80, height: 32, preserveAspectRatio: "xMidYMid meet" }, g);
+  } else {
+    el("path", { d: ICONS[n.kind], class: "node-icon", transform: "translate(-12,-49)" }, g);
+  }
 
   // Accounts show their balance, income/expense nodes the amount that moved.
   const isOuter = n.kind === "income" || n.kind === "expense";
@@ -396,7 +408,7 @@ function drawNode(layer, n) {
   valueText.textContent = value;
   if (value.length > 7) valueText.setAttribute("font-size", 22);
   el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.` : unit;
-  if (n.bank) el("text", { y: 49, class: "node-sub" }, g).textContent = bankName(n.bank);
+  if (n.bank && !logo) el("text", { y: 49, class: "node-sub" }, g).textContent = bankName(n.bank);
 
   const labelY = n.labelBelow ? CARD.h / 2 + 28 : -CARD.h / 2 - 16;
   const label = el("text", {
@@ -429,44 +441,93 @@ function startAnimation() {
 
 function renderBanks() {
   const { nodes, banks, excluded } = state.data;
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const regular = state.data.regular || [];
   const container = document.getElementById("banks");
   container.replaceChildren();
-  const groups = [
-    ...banks.map((b) => ({ title: b.name, id: b.id })),
-    { title: "Mimo banky", id: null },
-  ];
+  const groups = [...banks.map((b) => ({ title: b.name, id: b.id })), { title: "Mimo banky", id: null }];
   for (const group of groups) {
     const members = nodes.filter((n) => (n.bank ?? null) === group.id);
     const skipped = (excluded || []).filter((x) => (x.bank ?? null) === group.id);
     if (!members.length && !skipped.length) continue;
     const section = html("div", "bank");
-    section.appendChild(html("h3", "", group.title));
-    const list = html("ul", "list");
-    for (const n of members) {
-      const li = html("li");
-      const dot = html("span", "dot");
-      dot.style.background = COLORS[n.kind];
-      const text = html("span", "grow");
-      text.append(html("span", "", n.name), html("br"), html("span", "muted", KIND_NAMES[n.kind]));
-      const isOuter = n.kind === "income" || n.kind === "expense";
-      const amount = isOuter
-        ? (n.inflow || n.outflow ? money(n.kind === "income" ? n.outflow : n.inflow) : "")
-        : (n.balance === null ? "zůstatek zatím neznám" : money(n.balance));
-      li.append(dot, text, html("span", n.balance === null && !isOuter ? "muted" : "amount", amount));
-      list.appendChild(li);
+    const heading = html("h3", "bank-title");
+    const logo = bankIcon(group.id);
+    if (logo) {
+      const img = html("img", "bank-logo");
+      img.src = logo;
+      img.alt = "";
+      heading.appendChild(img);
     }
+    heading.appendChild(html("span", "", group.title));
+    section.appendChild(heading);
+    for (const n of members) section.appendChild(accountDetails(n, regular, byId));
     for (const x of skipped) {
-      const li = html("li", "excluded");
+      const row = html("div", "account-row excluded");
       const dot = html("span", "dot");
       dot.style.background = "#cfd5dd";
       const text = html("span", "grow");
       text.append(html("span", "", x.name), html("br"), html("span", "muted", "Nesledujeme"));
-      li.append(dot, text);
-      list.appendChild(li);
+      row.append(dot, text);
+      section.appendChild(row);
     }
-    section.appendChild(list);
     container.appendChild(section);
   }
+}
+
+// One account: a summary row that opens the list of its payments.
+function accountDetails(n, regular, byId) {
+  const monthly = regular.filter((r) => r.frequency !== "yearly");
+  const outgoing = monthly.filter((r) => r.source === n.id);
+  const incoming = monthly.filter((r) => r.target === n.id);
+  const yearly = regular.filter((r) => r.frequency === "yearly" && (r.source === n.id || r.target === n.id));
+  const sum = (list) => list.reduce((total, r) => total + (r.amount ?? 0), 0);
+
+  const details = html("details", "account");
+  const summary = html("summary", "account-row");
+  const dot = html("span", "dot");
+  dot.style.background = COLORS[n.kind];
+  const text = html("span", "grow");
+  const flows = [];
+  if (incoming.length) flows.push(`+${money(sum(incoming))}`);
+  if (outgoing.length) flows.push(`−${money(sum(outgoing))}`);
+  text.append(
+    html("span", "", n.name),
+    html("br"),
+    html("span", "muted", [KIND_NAMES[n.kind], flows.length ? `${flows.join(" / ")} měsíčně` : null]
+      .filter(Boolean).join(" · ")),
+  );
+  const isOuter = n.kind === "income" || n.kind === "expense";
+  const amount = isOuter
+    ? html("span", "amount", sum(n.kind === "income" ? outgoing : incoming) ? money(sum(n.kind === "income" ? outgoing : incoming)) : "")
+    : n.balance === null
+      ? html("span", "muted", "zůstatek ?")
+      : html("span", "amount", money(n.balance));
+  const count = outgoing.length + incoming.length + yearly.length;
+  const chevron = html("span", "chevron");
+  if (!count) chevron.style.visibility = "hidden";
+  summary.append(dot, text, amount, chevron);
+  details.appendChild(summary);
+
+  const body = html("div", "account-body");
+  const block = (title, items) => {
+    if (!items.length) return;
+    const head = html("h4", "group-title");
+    head.append(html("span", "", title), html("span", "", money(sum(items))));
+    const list = html("ul", "list");
+    for (const m of items) list.appendChild(paymentItem(m, byId));
+    body.append(head, list);
+  };
+  block("Příchozí měsíčně", incoming);
+  block("Odchozí měsíčně", outgoing);
+  block("Roční platby", yearly);
+  if (!count) body.appendChild(html("p", "empty", "Zatím žádné platby."));
+  details.appendChild(body);
+  if (!count) {
+    details.classList.add("empty-account");
+    summary.addEventListener("click", (event) => event.preventDefault());
+  }
+  return details;
 }
 
 function paymentItem(m, byId) {
@@ -496,53 +557,16 @@ function paymentItem(m, byId) {
   return li;
 }
 
-// Payments grouped by the account they leave from, in diagram order.
-function groupedPayments(items, byId, nodes) {
-  const container = document.createDocumentFragment();
-  for (const node of nodes) {
-    const group = items.filter((m) => m.source === node.id);
-    if (!group.length) continue;
-    const section = html("div", "bank");
-    const known = group.filter((m) => m.amount !== null).reduce((sum, m) => sum + m.amount, 0);
-    const title = html("h3", "group-title");
-    title.append(
-      html("span", "", node.bank ? `${node.name} · ${bankName(node.bank)}` : node.name),
-      html("span", "", money(known)),
-    );
-    section.appendChild(title);
-    const list = html("ul", "list");
-    for (const m of group) list.appendChild(paymentItem(m, byId));
-    section.appendChild(list);
-    container.appendChild(section);
-  }
-  return container;
-}
-
+// Real movements from statements, once there are any.
 function renderMovements() {
   const { nodes, basis } = state.data;
+  const panel = document.getElementById("movements-panel");
+  panel.hidden = basis !== "movements";
+  if (panel.hidden) return;
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  const container = document.getElementById("movements");
-  container.replaceChildren();
-  const regular = state.data.regular || [];
-  const yearly = regular.filter((r) => r.frequency === "yearly");
-  const yearlyPanel = document.getElementById("yearly-panel");
-  yearlyPanel.hidden = !yearly.length;
-  document.getElementById("yearly").replaceChildren(groupedPayments(yearly, byId, nodes));
-
-  if (basis === "movements") {
-    document.querySelector("#movements-panel h2").textContent = "Pohyby";
-    const list = html("ul", "list");
-    for (const m of state.data.movements) list.appendChild(paymentItem(m, byId));
-    container.appendChild(list);
-    return;
-  }
-  document.querySelector("#movements-panel h2").textContent = "Pravidelné měsíční platby";
-  const monthly = regular.filter((r) => r.frequency !== "yearly");
-  if (!monthly.length) {
-    container.appendChild(html("p", "empty", "Zatím žádné platby."));
-    return;
-  }
-  container.appendChild(groupedPayments(monthly, byId, nodes));
+  const list = html("ul", "list");
+  for (const m of state.data.movements) list.appendChild(paymentItem(m, byId));
+  document.getElementById("movements").replaceChildren(list);
 }
 
 function showDashboard(data) {

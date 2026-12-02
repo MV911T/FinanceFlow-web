@@ -129,3 +129,38 @@ button.link {
 .login-card p { margin: 0; color: var(--muted); line-height: 1.4; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .check input { width: 18px; height: 18px; }
+
+/* Banks and accounts */
+.muted-note { color: var(--muted); font-size: 13px; margin: -8px 0 12px; }
+.bank-title { display: flex; align-items: center; gap: 8px; }
+.bank-logo { height: 22px; width: auto; max-width: 70px; border-radius: 4px; }
+.account { border-bottom: 1px solid #eef0f3; }
+.account:last-child { border-bottom: 0; }
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.account-row .grow { flex: 1; min-width: 0; }
+.account-row .muted { color: var(--muted); font-size: 13px; }
+.account-row .amount { font-weight: 600; white-space: nowrap; }
+summary.account-row { cursor: pointer; list-style: none; }
+summary.account-row::-webkit-details-marker { display: none; }
+.empty-account summary.account-row { cursor: default; }
+.chevron {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  flex: none;
+}
+.account[open] .chevron { transform: rotate(45deg); }
+.account-body { padding: 0 0 12px 20px; }
+.account-body h4 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 10px 0 0; }
+.account-body .list li { font-size: 14px; padding: 8px 0; }
+.excluded { color: var(--muted); }
