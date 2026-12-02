@@ -367,7 +367,7 @@ function renderFlow() {
 
   const monthly = state.data.basis === "regular";
   const missing = monthly
-    ? state.data.regular.filter((r) => r.amount === null && r.frequency !== "yearly").length
+    ? state.data.regular.filter((r) => r.amount === null && r.frequency !== "yearly" && !r.paused).length
     : 0;
   // Money entering and leaving the system; transfers between own accounts
   // are not counted.
@@ -477,11 +477,13 @@ function renderBanks() {
 
 // One account: a summary row that opens the list of its payments.
 function accountDetails(n, regular, byId) {
-  const monthly = regular.filter((r) => r.frequency !== "yearly");
+  const active = regular.filter((r) => !r.paused);
+  const paused = regular.filter((r) => r.paused && (r.source === n.id || r.target === n.id));
+  const monthly = active.filter((r) => r.frequency !== "yearly");
   const statement = (state.data.statements || {})[n.id];
   const outgoing = monthly.filter((r) => r.source === n.id);
   const incoming = monthly.filter((r) => r.target === n.id);
-  const yearly = regular.filter((r) => r.frequency === "yearly" && (r.source === n.id || r.target === n.id));
+  const yearly = active.filter((r) => r.frequency === "yearly" && (r.source === n.id || r.target === n.id));
   const sum = (list) => list.reduce((total, r) => total + (r.amount ?? 0), 0);
 
   const details = html("details", "account");
@@ -505,7 +507,8 @@ function accountDetails(n, regular, byId) {
     : n.balance === null
       ? html("span", "muted", "zůstatek ?")
       : html("span", "amount", money(n.balance));
-  const count = outgoing.length + incoming.length + yearly.length + (statement?.unmatched.length || 0);
+  const count = outgoing.length + incoming.length + yearly.length + paused.length
+    + (statement?.unmatched.length || 0);
   const chevron = html("span", "chevron");
   if (!count) chevron.style.visibility = "hidden";
   summary.append(dot, text, amount, chevron);
@@ -515,7 +518,8 @@ function accountDetails(n, regular, byId) {
   const block = (title, items) => {
     if (!items.length) return;
     const head = html("h4", "group-title");
-    head.append(html("span", "", title), html("span", "", money(sum(items))));
+    const known = items.some((m) => m.amount !== null);
+    head.append(html("span", "", title), html("span", "", known ? money(sum(items)) : ""));
     const list = html("ul", "list");
     for (const m of items) list.appendChild(paymentItem(m, byId));
     body.append(head, list);
@@ -527,6 +531,7 @@ function accountDetails(n, regular, byId) {
   block("Příchozí měsíčně", incoming);
   block("Odchozí měsíčně", outgoing);
   block("Roční platby", yearly);
+  block("Pozastavené", paused);
   if (statement && statement.unmatched.length) {
     const head = html("h4", "group-title");
     head.append(html("span", "", "Ve výpisech navíc (mimo evidenci)"),
@@ -567,7 +572,8 @@ function paymentItem(m, byId) {
   const amount = m.amount === null
     ? html("span", "muted", "částka chybí")
     : html("span", "amount", money(m.amount));
-  const badge = checkBadge(m);
+  const badge = m.paused ? html("span", "badge-check neutral", "⏸ pozastaveno") : checkBadge(m);
+  if (m.paused) li.classList.add("paused");
   if (badge) text.append(html("br"), badge);
   li.append(dot, text, amount);
   return li;

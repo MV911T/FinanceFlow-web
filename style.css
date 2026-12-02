@@ -172,3 +172,4 @@ summary.account-row::-webkit-details-marker { display: none; }
 .badge-check.partial { color: #b7791f; }
 .badge-check.neutral { color: var(--muted); }
 .statement-note { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.list li.paused { opacity: 0.6; }
