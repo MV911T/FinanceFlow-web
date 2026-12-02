@@ -357,8 +357,10 @@ function renderFlow() {
 
   const total = links.reduce((sum, l) => sum + l.amount, 0);
   const monthly = state.data.basis === "regular";
+  const missing = monthly ? state.data.regular.filter((r) => r.amount === null).length : 0;
   document.getElementById("hint").textContent = links.length
-    ? `${monthly ? "Měsíčně přesunuto" : "Celkem přesunuto"} ${money(total)}.`
+    ? `${monthly ? "Měsíčně přesunuto" : "Celkem přesunuto"} ${money(total)}.` +
+      (missing ? ` U ${missing} ${missing === 1 ? "platby" : "plateb"} chybí částka.` : "")
     : "Zatím tu nejsou žádné pohyby. Doplníme je z výpisů a tvé evidence.";
   startAnimation();
 }
@@ -472,16 +474,27 @@ function renderMovements() {
   }
   for (const m of items) {
     const from = byId[m.source], to = byId[m.target];
+    const route = `${from?.name ?? m.source} → ${to?.name ?? m.target}`;
     const li = html("li");
     const dot = html("span", "dot");
     dot.style.background = COLORS[from?.kind] || "#999";
     const text = html("span", "grow");
+    const details = [
+      m.payee ? route : null,
+      m.day ? czDate(m.day) : "měsíčně",
+      m.payee_account ? `účet ${m.payee_account}` : null,
+      m.variable_symbol ? `VS ${m.variable_symbol}` : null,
+      m.note,
+    ];
     text.append(
-      html("span", "", `${from?.name ?? m.source} → ${to?.name ?? m.target}`),
+      html("span", "", m.payee || route),
       html("br"),
-      html("span", "muted", [m.day ? czDate(m.day) : "měsíčně", m.note].filter(Boolean).join(" · ")),
+      html("span", "muted", details.filter(Boolean).join(" · ")),
     );
-    li.append(dot, text, html("span", "amount", money(m.amount)));
+    const amount = m.amount === null
+      ? html("span", "muted", "částka chybí")
+      : html("span", "amount", money(m.amount));
+    li.append(dot, text, amount);
     list.appendChild(li);
   }
 }
