@@ -755,7 +755,9 @@ function checkBadge(m) {
     ok: m.frequency === "yearly"
       ? `✓ ve výpisu ${c.last_seen ? czDate(c.last_seen) : ""}`
       : `✓ ${c.months_found}/${c.months_total} měs.`,
-    differs: `≠ ve výpisech ${amounts}`,
+    differs: c.group_total !== null && c.group_total !== undefined
+      ? `≠ části úvěru ${money(c.group_total)}, splátka ${money(c.amounts[c.amounts.length - 1])}`
+      : `≠ ve výpisech ${amounts}`,
     partial: `△ ${c.months_found}/${c.months_total} měs.`,
     missing: m.frequency === "yearly" ? "ve výpisech zatím není" : "✕ ve výpisech není",
   };
