@@ -547,12 +547,35 @@ function accountBody(n, regular, byId) {
     if (!items.length) return;
     const head = html("h4", "group-title");
     const known = items.some((m) => m.amount !== null);
-    head.append(html("span", "", title), html("span", "", known ? money(sum(items)) : ""));
-    body.append(head, paymentTable(items, n, byId));
+    head.append(html("span", "", title));
+    const sorted = [...items].sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
+    body.append(head, paymentTable(sorted, n, byId, known ? sum(items) : null));
   };
+  const isOuter = n.kind === "income" || n.kind === "expense";
+  if (!isOuter && count) {
+    // What regularly comes in and goes out each month, and what is left.
+    const inSum = sum(incoming), outSum = sum(outgoing), yearSum = sum(yearly.filter((r) => r.source === n.id));
+    const balance = inSum - outSum;
+    const strip = html("div", "balance-strip");
+    const tile = (label, value, cls) => {
+      const t = html("div", `balance-tile ${cls || ""}`);
+      t.append(html("span", "balance-label", label), html("span", "balance-value", value));
+      strip.appendChild(t);
+    };
+    tile("Přichází měsíčně", `+${money(inSum)}`, "in");
+    tile("Odchází měsíčně", `−${money(outSum)}`, "out");
+    tile("Bilance měsíčně", `${balance >= 0 ? "+" : "−"}${money(Math.abs(balance))}`, balance >= 0 ? "in" : "out");
+    body.appendChild(strip);
+    if (yearSum) {
+      const net = balance - yearSum / 12;
+      body.appendChild(html("p", "statement-note",
+        `Roční platby ${money(yearSum)} / rok (≈ ${money(Math.round(yearSum / 12))} měsíčně). `
+        + `Bilance včetně ročních plateb ≈ ${net >= 0 ? "+" : "−"}${money(Math.round(Math.abs(net)))} měsíčně.`));
+    }
+  }
   if (statement) {
     body.appendChild(html("p", "statement-note",
-      `Výpisy ${czDate(statement.from)} – ${czDate(statement.to)}, zůstatek ${money(statement.closing)}.`));
+      `Ověřeno výpisy ${czDate(statement.from)} – ${czDate(statement.to)} (zůstatek ${money(statement.closing)}).`));
   }
   block(titles[0], incoming);
   block(titles[1], outgoing);
@@ -691,7 +714,7 @@ function cell(cls, ...children) {
 }
 
 // Regular payments of an account as a table.
-function paymentTable(items, n, byId) {
+function paymentTable(items, n, byId, total = null) {
   const rows = items.map((m) => {
     const tr = html("tr");
     if (m.paused) tr.classList.add("paused");
@@ -713,7 +736,13 @@ function paymentTable(items, n, byId) {
     tr.append(name, account, check, amount);
     return tr;
   });
-  return table([["Platba"], ["Účet / VS"], ["Výpisy"], ["Částka", "num"]], rows, ["42%", "22%", "22%", "14%"]);
+  const t = table([["Platba"], ["Účet / VS"], ["Výpisy"], ["Částka", "num"]], rows, ["42%", "22%", "22%", "14%"]);
+  if (total !== null) {
+    const foot = html("tr", "total-row");
+    foot.append(html("td", "", "Celkem"), html("td"), html("td"), html("td", "num", money(total)));
+    t.querySelector("table").appendChild(html("tfoot")).appendChild(foot);
+  }
+  return t;
 }
 
 // How a regular payment compares with the account's statements.
@@ -724,9 +753,9 @@ function checkBadge(m) {
   const texts = {
     ok: m.frequency === "yearly"
       ? `✓ ve výpisu ${c.last_seen ? czDate(c.last_seen) : ""}`
-      : `✓ ověřeno ${c.months_found}/${c.months_total} měs.`,
+      : `✓ ${c.months_found}/${c.months_total} měs.`,
     differs: `≠ ve výpisech ${amounts}`,
-    partial: `△ jen ${c.months_found} z ${c.months_total} měsíců`,
+    partial: `△ ${c.months_found}/${c.months_total} měs.`,
     missing: m.frequency === "yearly" ? "ve výpisech zatím není" : "✕ ve výpisech není",
   };
   return html("span", `badge-check ${c.status}${m.frequency === "yearly" && c.status === "missing" ? " neutral" : ""}`, texts[c.status]);
