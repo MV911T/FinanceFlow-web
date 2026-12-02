@@ -412,7 +412,9 @@ function drawNode(layer, n) {
   const valueText = el("text", { y: 10, class: "node-value" }, g);
   valueText.textContent = value;
   if (value.length > 7) valueText.setAttribute("font-size", 22);
-  el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.` : unit;
+  // Accounts show a balance, income and expenses a monthly flow: say which.
+  el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.`
+    : !isOuter && hasValue ? `${unit} zůstatek` : unit;
   if (n.bank && !logo) el("text", { y: 49, class: "node-sub" }, g).textContent = bankName(n.bank);
 
   const labelY = n.labelBelow ? CARD.h / 2 + 28 : -CARD.h / 2 - 16;
