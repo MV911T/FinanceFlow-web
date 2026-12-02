@@ -196,3 +196,27 @@ summary.account-row::-webkit-details-marker { display: none; }
 .dialog-total { font-size: 26px; font-weight: 700; margin: 10px 0 2px; letter-spacing: -0.02em; }
 .dialog .muted-note { margin: 0 0 6px; }
 .dialog .account-body { padding: 0; }
+
+/* Payment tables in account details */
+.table-wrap { overflow-x: auto; margin-top: 4px; }
+.pay-table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.pay-table th {
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 12px;
+  padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.pay-table td { padding: 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+.pay-table tbody tr:hover { background: #f7f9fb; }
+.pay-table tr.paused { opacity: 0.55; }
+.pay-table .num { text-align: right; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pay-table th.num { font-weight: 600; }
+.pay-table .neg { color: var(--ink); }
+.pay-table .pos { color: #148a5c; }
+.pay-table .nowrap { white-space: nowrap; }
+.pay-table .mono { font-variant-numeric: tabular-nums; }
+.cell-main { font-size: 14px; color: var(--ink); }
+.cell-sub { color: var(--muted); font-size: 12px; }
+.cell-note { color: var(--muted); font-size: 12px; font-style: italic; margin-top: 2px; }
+.pay-table .badge-check { margin-top: 0; }
+.pay-table td { overflow-wrap: anywhere; }
+.account-body { padding: 0 0 12px 0; }
+.account-body h4 { margin-top: 14px; }

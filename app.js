@@ -547,9 +547,7 @@ function accountBody(n, regular, byId) {
     const head = html("h4", "group-title");
     const known = items.some((m) => m.amount !== null);
     head.append(html("span", "", title), html("span", "", known ? money(sum(items)) : ""));
-    const list = html("ul", "list");
-    for (const m of items) list.appendChild(paymentItem(m, byId));
-    body.append(head, list);
+    body.append(head, paymentTable(items, n, byId));
   };
   if (statement) {
     body.appendChild(html("p", "statement-note",
@@ -563,9 +561,7 @@ function accountBody(n, regular, byId) {
     const head = html("h4", "group-title");
     head.append(html("span", "", "Ve výpisech navíc (mimo evidenci)"),
       html("span", "", money(statement.unmatched.reduce((sum, t) => sum + t.amount, 0))));
-    const list = html("ul", "list");
-    for (const t of statement.unmatched) list.appendChild(transactionItem(t));
-    body.append(head, list);
+    body.append(head, transactionTable(statement.unmatched));
   }
   if (!count) body.appendChild(html("p", "empty", "Zatím žádné platby."));
   return { body, count };
@@ -635,6 +631,64 @@ function paymentItem(m, byId) {
   return li;
 }
 
+function table(headers, rows, widths) {
+  const wrap = html("div", "table-wrap");
+  const t = html("table", "pay-table");
+  // Fixed column widths keep the tables of one account aligned.
+  const cols = t.appendChild(html("colgroup"));
+  for (const w of widths) { const c = html("col"); c.style.width = w; cols.appendChild(c); }
+  const head = html("tr");
+  for (const [label, cls] of headers) head.appendChild(html("th", cls || "", label));
+  t.appendChild(html("thead")).appendChild(head);
+  const tbody = t.appendChild(html("tbody"));
+  for (const row of rows) tbody.appendChild(row);
+  wrap.appendChild(t);
+  return wrap;
+}
+
+function cell(cls, ...children) {
+  const td = html("td", cls);
+  for (const c of children.filter(Boolean)) td.append(typeof c === "string" ? c : c);
+  return td;
+}
+
+// Regular payments of an account as a table.
+function paymentTable(items, n, byId) {
+  const rows = items.map((m) => {
+    const tr = html("tr");
+    if (m.paused) tr.classList.add("paused");
+    const other = m.source === n.id ? m.target : m.source;
+    const otherName = byId[other]?.name ?? (other ? other : "?");
+    const direction = m.source === n.id ? `→ ${otherName}` : `← ${otherName}`;
+    const sub = [direction, m.due ? `splatnost ${m.due}` : null].filter(Boolean).join(" · ");
+    const name = cell("", html("div", "cell-main", m.payee || otherName), html("div", "cell-sub", sub),
+      m.note ? html("div", "cell-note", m.note) : null);
+    const account = cell("", m.payee_account ? html("div", "mono", m.payee_account) : html("div", "cell-sub", "—"),
+      m.variable_symbol ? html("div", "cell-sub", `VS ${m.variable_symbol}`) : null);
+    const badge = m.paused ? html("span", "badge-check neutral", "⏸ pozastaveno") : checkBadge(m);
+    const check = cell("", badge || html("span", "cell-sub", "—"));
+    const amount = cell("num", m.amount === null ? html("span", "cell-sub", "chybí") : money(m.amount));
+    tr.append(name, account, check, amount);
+    return tr;
+  });
+  return table([["Platba"], ["Účet / VS"], ["Výpisy"], ["Částka", "num"]], rows, ["42%", "22%", "22%", "14%"]);
+}
+
+// Statement transactions without a regular payment, as a table.
+function transactionTable(items) {
+  const rows = items.map((t) => {
+    const tr = html("tr");
+    const extra = t.details.filter((d) => d !== t.title).join(" · ");
+    const name = cell("", html("div", "cell-main", t.label || t.title),
+      html("div", "cell-sub", [t.label ? t.title : null, t.kind, extra].filter(Boolean).join(" · ")),
+      t.label ? html("span", "badge-check neutral", "✓ vysvětleno (mimo pravidelné)") : null);
+    tr.append(cell("nowrap", czDate(t.day)), name,
+      cell("mono", t.counterparty || "—"), cell(`num ${t.amount < 0 ? "neg" : "pos"}`, money(t.amount)));
+    return tr;
+  });
+  return table([["Datum"], ["Popis"], ["Protiúčet"], ["Částka", "num"]], rows, ["13%", "47%", "24%", "16%"]);
+}
+
 // How a regular payment compares with the account's statements.
 function checkBadge(m) {
   const c = m.check;
@@ -643,7 +697,7 @@ function checkBadge(m) {
   const texts = {
     ok: m.frequency === "yearly"
       ? `✓ ve výpisu ${c.last_seen ? czDate(c.last_seen) : ""}`
-      : `✓ ověřeno výpisy (${c.months_found}/${c.months_total} měs.)`,
+      : `✓ ověřeno ${c.months_found}/${c.months_total} měs.`,
     differs: `≠ ve výpisech ${amounts}`,
     partial: `△ jen ${c.months_found} z ${c.months_total} měsíců`,
     missing: m.frequency === "yearly" ? "ve výpisech zatím není" : "✕ ve výpisech není",
