@@ -236,3 +236,5 @@ summary.account-row::-webkit-details-marker { display: none; }
 .balance-tile.in .balance-value { color: #148a5c; }
 .balance-tile.out .balance-value { color: var(--bad); }
 .pay-table tr.total-row td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; padding-top: 8px; }
+.account-row .amount.pos { color: #148a5c; }
+.account-row .amount.neg { color: var(--bad); }

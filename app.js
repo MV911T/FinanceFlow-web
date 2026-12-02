@@ -403,18 +403,22 @@ function drawNode(layer, n) {
     el("path", { d: ICONS[n.kind], class: "node-icon", transform: "translate(-12,-49)" }, g);
   }
 
-  // Accounts show their balance, income/expense nodes the amount that moved.
+  // Accounts show their monthly balance (in − out), income/expense nodes the
+  // amount that moves each month.
   const isOuter = n.kind === "income" || n.kind === "expense";
-  const shown = isOuter ? (n.kind === "income" ? n.outflow : n.inflow) : n.balance;
+  const busyAccount = !isOuter && (n.inflow > 0 || n.outflow > 0);
+  const shown = isOuter ? (n.kind === "income" ? n.outflow : n.inflow) : busyAccount ? n.inflow - n.outflow : null;
   const hasValue = shown !== null && (!isOuter || shown > 0);
-  const { value, unit } = hasValue ? compact(shown) : { value: "—", unit: "" };
-  const perMonth = isOuter && hasValue && state.data.basis === "regular";
+  const formatted = hasValue ? compact(shown) : { value: "—", unit: "" };
+  const { unit } = formatted;
+  const value = !isOuter && hasValue && shown > 0 ? `+${formatted.value}` : formatted.value;
+  const perMonth = hasValue && state.data.basis === "regular";
   const valueText = el("text", { y: 10, class: "node-value" }, g);
   valueText.textContent = value;
+  if (!isOuter && hasValue) valueText.style.fill = shown >= 0 ? "#148a5c" : "#e04848";
   if (value.length > 7) valueText.setAttribute("font-size", 22);
   // Accounts show a balance, income and expenses a monthly flow: say which.
-  el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.`
-    : !isOuter && hasValue ? `${unit} zůstatek` : unit;
+  el("text", { y: 30, class: "node-unit" }, g).textContent = perMonth ? `${unit} / měs.` : unit;
   if (n.bank && !logo) el("text", { y: 49, class: "node-sub" }, g).textContent = bankName(n.bank);
 
   const labelY = n.labelBelow ? CARD.h / 2 + 28 : -CARD.h / 2 - 16;
@@ -511,9 +515,10 @@ function accountDetails(n, regular, byId) {
   const isOuter = n.kind === "income" || n.kind === "expense";
   const amount = isOuter
     ? html("span", "amount", sum(n.kind === "income" ? outgoing : incoming) ? money(sum(n.kind === "income" ? outgoing : incoming)) : "")
-    : n.balance === null
-      ? html("span", "muted", "zůstatek ?")
-      : html("span", "amount", money(n.balance));
+    : !(incoming.length || outgoing.length)
+      ? html("span", "muted", "")
+      : html("span", `amount ${sum(incoming) - sum(outgoing) >= 0 ? "pos" : "neg"}`,
+        `${sum(incoming) - sum(outgoing) >= 0 ? "+" : "−"}${money(Math.abs(sum(incoming) - sum(outgoing)))} / měs.`);
   const { body, count } = accountBody(n, regular, byId);
   const chevron = html("span", "chevron");
   if (!count) chevron.style.visibility = "hidden";
