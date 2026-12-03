@@ -838,15 +838,15 @@ function renderProperties() {
     const t = propertyTotals(p.id);
     const tile = html("button", "property-tile");
     tile.type = "button";
+    const balance = Math.round(t.balance);
     tile.append(
       html("span", "property-name", p.name),
-      html("span", "property-cost", `−${money(Math.round(t.costMonth))}`),
-      html("span", "property-unit", "náklady / měs."),
+      html("span", `property-cost ${balance >= 0 ? "pos" : "neg"}`, `${balance >= 0 ? "+" : "−"}${money(Math.abs(balance))}`),
+      html("span", "property-unit", "bilance / měs."),
     );
-    const lines = [];
-    if (t.costYearly) lines.push(`vč. ročních ${money(Math.round(t.costYearly))} / rok`);
+    const lines = [`náklady −${money(Math.round(t.costMonth))} / měs.`];
     if (t.incomeMonth) lines.push(`příjem +${money(Math.round(t.incomeMonth))} / měs.`);
-    if (t.incomeMonth) lines.push(`bilance ${t.balance >= 0 ? "+" : "−"}${money(Math.round(Math.abs(t.balance)))} / měs.`);
+    if (t.costYearly) lines.push(`vč. ročních ${money(Math.round(t.costYearly))} / rok`);
     for (const line of lines) tile.append(html("span", "property-sub", line));
     tile.addEventListener("click", () => openProperty(p));
     grid.appendChild(tile);

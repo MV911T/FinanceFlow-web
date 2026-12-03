@@ -267,3 +267,4 @@ summary.account-row::-webkit-details-marker { display: none; }
 .summary-part { background: #f5f7fa; border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; }
 .summary-num { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .summary-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.property-cost.pos { color: #148a5c; }
