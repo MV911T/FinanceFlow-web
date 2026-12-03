@@ -229,7 +229,7 @@ summary.account-row::-webkit-details-marker { display: none; }
 .dialog .pay-table td { padding: 6px 8px; }
 
 /* Monthly in / out / balance of an account */
-.balance-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
+.balance-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 4px; }
 .balance-tile { background: #f5f7fa; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .balance-label { font-size: 12px; color: var(--muted); }
 .balance-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }

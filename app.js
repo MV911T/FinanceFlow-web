@@ -373,9 +373,11 @@ function renderFlow() {
   // are not counted.
   const income = nodes.filter((n) => n.kind === "income").reduce((sum, n) => sum + n.outflow, 0);
   const spent = nodes.filter((n) => n.kind === "expense").reduce((sum, n) => sum + n.inflow, 0);
-  const summary = `Příjmy ${money(income)}, výdaje ${money(spent)}, rozdíl ${money(income - spent)}`;
+  const summary = monthly
+    ? "Účty ukazují měsíční bilanci včetně ročních plateb rozpočítaných na měsíc."
+    : `Příjmy ${money(income)}, výdaje ${money(spent)}, rozdíl ${money(income - spent)}.`;
   document.getElementById("hint").textContent = links.length
-    ? `${summary}${monthly ? " měsíčně" : ""}.` +
+    ? summary +
       (missing ? ` U ${missing} ${missing === 1 ? "platby" : "plateb"} chybí částka.` : "")
     : "Zatím tu nejsou žádné pohyby. Doplníme je z výpisů a tvé evidence.";
   startAnimation();
@@ -403,11 +405,11 @@ function drawNode(layer, n) {
     el("path", { d: ICONS[n.kind], class: "node-icon", transform: "translate(-12,-49)" }, g);
   }
 
-  // Accounts show their monthly balance (in − out), income/expense nodes the
-  // amount that moves each month.
+  // Accounts show their monthly balance (in − out, yearly payments as 1/12),
+  // income/expense nodes the amount that moves each month.
   const isOuter = n.kind === "income" || n.kind === "expense";
   const busyAccount = !isOuter && (n.inflow > 0 || n.outflow > 0);
-  const shown = isOuter ? (n.kind === "income" ? n.outflow : n.inflow) : busyAccount ? n.inflow - n.outflow : null;
+  const shown = isOuter ? (n.kind === "income" ? n.outflow : n.inflow) : busyAccount ? Math.round(n.inflow - n.outflow + yearlyPerMonth(n.id)) : null;
   const hasValue = shown !== null && (!isOuter || shown > 0);
   const formatted = hasValue ? compact(shown) : { value: "—", unit: "" };
   const { unit } = formatted;
@@ -486,6 +488,14 @@ function renderBanks() {
   }
 }
 
+// Yearly payments of an account spread over the months (in − out, per month),
+// so an account's balance shows what is really left each month.
+function yearlyPerMonth(id) {
+  return (state.data.regular || [])
+    .filter((r) => !r.paused && r.frequency === "yearly" && r.amount !== null)
+    .reduce((t, r) => t + (r.target === id ? r.amount : 0) - (r.source === id ? r.amount : 0), 0) / 12;
+}
+
 // One account: a summary row that opens the list of its payments.
 function accountDetails(n, regular, byId) {
   const active = regular.filter((r) => !r.paused);
@@ -513,12 +523,12 @@ function accountDetails(n, regular, byId) {
       .filter(Boolean).join(" · ")),
   );
   const isOuter = n.kind === "income" || n.kind === "expense";
+  const net = Math.round(sum(incoming) - sum(outgoing) + yearlyPerMonth(n.id));
   const amount = isOuter
     ? html("span", "amount", sum(n.kind === "income" ? outgoing : incoming) ? money(sum(n.kind === "income" ? outgoing : incoming)) : "")
     : !(incoming.length || outgoing.length)
       ? html("span", "muted", "")
-      : html("span", `amount ${sum(incoming) - sum(outgoing) >= 0 ? "pos" : "neg"}`,
-        `${sum(incoming) - sum(outgoing) >= 0 ? "+" : "−"}${money(Math.abs(sum(incoming) - sum(outgoing)))} / měs.`);
+      : html("span", `amount ${net >= 0 ? "pos" : "neg"}`, `${net >= 0 ? "+" : "−"}${money(Math.abs(net))} / měs.`);
   const { body, count } = accountBody(n, regular, byId);
   const chevron = html("span", "chevron");
   if (!count) chevron.style.visibility = "hidden";
@@ -562,7 +572,7 @@ function accountBody(n, regular, byId) {
   if (!isOuter && count) {
     // What regularly comes in and goes out each month, and what is left.
     const inSum = sum(incoming), outSum = sum(outgoing), yearSum = sum(yearly.filter((r) => r.source === n.id));
-    const balance = inSum - outSum;
+    const balance = Math.round(inSum - outSum + yearlyPerMonth(n.id));
     const strip = html("div", "balance-strip");
     const tile = (label, value, cls) => {
       const t = html("div", `balance-tile ${cls || ""}`);
@@ -571,13 +581,12 @@ function accountBody(n, regular, byId) {
     };
     tile("Přichází měsíčně", `+${money(inSum)}`, "in");
     tile("Odchází měsíčně", `−${money(outSum)}`, "out");
+    if (yearSum) tile("Roční platby / měs.", `−${money(Math.round(yearSum / 12))}`, "out");
     tile("Bilance měsíčně", `${balance >= 0 ? "+" : "−"}${money(Math.abs(balance))}`, balance >= 0 ? "in" : "out");
     body.appendChild(strip);
     if (yearSum) {
-      const net = balance - yearSum / 12;
       body.appendChild(html("p", "statement-note",
-        `Roční platby ${money(yearSum)} / rok (≈ ${money(Math.round(yearSum / 12))} měsíčně). `
-        + `Bilance včetně ročních plateb ≈ ${net >= 0 ? "+" : "−"}${money(Math.round(Math.abs(net)))} měsíčně.`));
+        `Roční platby ${money(yearSum)} / rok jsou v bilanci rozpočítané na měsíc; mezi nimi se na ně spoří.`));
     }
   }
   if (statement) {
@@ -788,8 +797,8 @@ function renderSummary() {
   const signed = (v) => `${v >= 0 ? "+" : "−"}${money(Math.round(Math.abs(v)))}`;
   const main = html("div", "summary-main");
   main.append(
-    html("span", "summary-label", "Měsíční bilance pravidelných plateb"),
-    html("span", `summary-value ${balance >= 0 ? "pos" : "neg"}`, signed(balance)),
+    html("span", "summary-label", "Měsíční bilance pravidelných plateb (vč. ročních)"),
+    html("span", `summary-value ${withYearly >= 0 ? "pos" : "neg"}`, signed(withYearly)),
   );
   const parts = html("div", "summary-parts");
   const part = (label, value, cls) => {
@@ -799,7 +808,7 @@ function renderSummary() {
   };
   part("Příjmy / měs.", `+${money(Math.round(income))}`, "pos");
   part("Výdaje / měs.", `−${money(Math.round(expenses))}`, "neg");
-  part("Vč. ročních plateb", signed(withYearly), withYearly >= 0 ? "pos" : "neg");
+  part("Bez ročních plateb", signed(balance), balance >= 0 ? "pos" : "neg");
   const note = html("p", "summary-note",
     `Roční platby ${money(yearlyOut)} / rok počítané jako ${money(Math.round(yearlyOut / 12))} měsíčně.`);
   box.replaceChildren(main, parts, note);
