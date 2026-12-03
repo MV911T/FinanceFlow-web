@@ -961,7 +961,8 @@ function showLogin(message = "") {
   document.getElementById("app").hidden = true;
   document.getElementById("login").hidden = false;
   document.getElementById("login-error").textContent = message;
-  document.querySelector("#login-form input[name=password]").focus();
+  const form = document.getElementById("login-form");
+  (form.elements.username.value ? form.elements.password : form.elements.username).focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -980,12 +981,16 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
   button.textContent = "Odemykám…";
   try {
     const envelope = await envelopePromise;
-    const key = await deriveKey(form.elements.password.value, envelope);
+    // With a user name, the key comes from the name and the password together
+    // (see secret() in financeflow/crypto.py).
+    const username = form.elements.username.value.trim().toLowerCase();
+    const password = form.elements.password.value;
+    const key = await deriveKey(envelope.username ? `${username}\n${password}` : password, envelope);
     let data;
     try {
       data = await decrypt(envelope, key);
     } catch (_) {
-      throw new Error("Špatné heslo.");
+      throw new Error(envelope.username ? "Špatný e-mail nebo heslo." : "Špatné heslo.");
     }
     if (form.elements.remember.checked) {
       const raw = await crypto.subtle.exportKey("raw", key);
